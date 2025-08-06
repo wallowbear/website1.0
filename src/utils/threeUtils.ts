@@ -157,16 +157,10 @@ export const createGround = (noise2D: (x: number, y: number) => number, world: C
 
   // 使用Simplex Noise生成平滑地形
   const positions = geometry.attributes.position.array as Float32Array
-  const heightData: number[][] = []
-  for (let i = 0; i <= segmentsY; i++) {
-    heightData.push([])
-    for (let j = 0; j <= segmentsX; j++) {
-      const x = positions[(i * (segmentsX + 1) + j) * 3]
-      const y = positions[(i * (segmentsX + 1) + j) * 3 + 1]
-      const z = noise2D(x / 20, y / 20) * 3
-      positions[(i * (segmentsX + 1) + j) * 3 + 2] = z
-      heightData[i].push(z)
-    }
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i]
+    const y = positions[i + 1]
+    positions[i + 2] = noise2D(x / 20, y / 20) * 3
   }
   geometry.attributes.position.needsUpdate = true
   geometry.computeVertexNormals()
@@ -176,13 +170,12 @@ export const createGround = (noise2D: (x: number, y: number) => number, world: C
   ground.receiveShadow = true
 
   // 创建地面的物理实体
-  const groundShape = new CANNON.Heightfield(heightData, {
-    elementSize: width / segmentsX,
-  })
+  const vertices = geometry.attributes.position.array
+  const indices = geometry.index!.array
+  const groundShape = new CANNON.Trimesh(Array.from(vertices), Array.from(indices))
   const groundBody = new CANNON.Body({ mass: 0, material: groundMaterial })
   groundBody.addShape(groundShape)
-  groundBody.position.set(-width / 2, 0, height / 2)
-  groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0)
+  groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0) // 与视觉网格的旋转保持一致
   world.addBody(groundBody)
 
   return ground
