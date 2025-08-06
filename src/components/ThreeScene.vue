@@ -21,6 +21,20 @@ let camera: THREE.PerspectiveCamera
 let renderer: THREE.WebGLRenderer
 let controls: OrbitControls
 let animationId: number
+let targetDistance: number
+
+/**
+ * 处理鼠标滚轮事件以平滑缩放
+ * @param {WheelEvent} event - 滚轮事件
+ */
+const onWheel = (event: WheelEvent) => {
+  event.preventDefault()
+  const zoomSpeed = 1.5 // 控制缩放速度
+  const delta = event.deltaY > 0 ? 1 : -1
+  targetDistance += delta * zoomSpeed
+  // 限制缩放范围
+  targetDistance = Math.max(controls.minDistance, Math.min(controls.maxDistance, targetDistance))
+}
 
 /**
  * 处理键盘输入以移动相机
@@ -106,11 +120,16 @@ const initThreeScene = () => {
   controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
   controls.dampingFactor = 0.05
-  controls.screenSpacePanning = false // true会使用屏幕空间平移，WASD移动最好设为false
+  controls.screenSpacePanning = false
   controls.minDistance = 3
   controls.maxDistance = 40
-  controls.maxPolarAngle = Math.PI / 2 - 0.05 // 防止相机低于地面
+  controls.maxPolarAngle = Math.PI / 2 - 0.05
   controls.target.set(0, 2, 0)
+
+  // 平滑缩放设置
+  controls.enableZoom = false // 禁用默认缩放，我们将手动处理
+  targetDistance = camera.position.distanceTo(controls.target)
+
   controls.update()
 
   // 创建lowpoly场景内容
@@ -127,8 +146,9 @@ const initThreeScene = () => {
   directionalLight.shadow.mapSize.height = 2048
   scene.add(directionalLight)
 
-  // 添加键盘事件监听
+  // 添加事件监听
   document.addEventListener('keydown', onKeyDown)
+  container.addEventListener('wheel', onWheel, { passive: false })
 
   // 开始动画循环
   animate()
@@ -139,6 +159,14 @@ const initThreeScene = () => {
  */
 const animate = () => {
   animationId = requestAnimationFrame(animate)
+
+  // 平滑更新相机距离
+  const currentDistance = camera.position.distanceTo(controls.target)
+  if (Math.abs(currentDistance - targetDistance) > 0.01) {
+    const newDistance = THREE.MathUtils.lerp(currentDistance, targetDistance, 0.1)
+    const direction = new THREE.Vector3().subVectors(camera.position, controls.target).normalize()
+    camera.position.copy(controls.target).add(direction.multiplyScalar(newDistance))
+  }
 
   // 更新控制器
   controls.update()
@@ -183,6 +211,7 @@ onUnmounted(() => {
     cancelAnimationFrame(animationId)
   }
   if (renderer) {
+    renderer.domElement.remove()
     renderer.dispose()
   }
   if (controls) {
@@ -190,6 +219,7 @@ onUnmounted(() => {
   }
   window.removeEventListener('resize', handleResize)
   document.removeEventListener('keydown', onKeyDown)
+  containerRef.value?.removeEventListener('wheel', onWheel)
 })
 </script>
 
