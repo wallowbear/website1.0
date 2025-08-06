@@ -149,10 +149,17 @@ const initThreeScene = () => {
   scene.add(ambientLight)
 
   const directionalLight = new THREE.DirectionalLight(0xffffff, 1)
-  directionalLight.position.set(10, 10, 5)
+  directionalLight.position.set(10, 20, 5)
   directionalLight.castShadow = true
   directionalLight.shadow.mapSize.width = 2048
   directionalLight.shadow.mapSize.height = 2048
+  directionalLight.shadow.camera.near = 0.5
+  directionalLight.shadow.camera.far = 50
+  directionalLight.shadow.camera.left = -50
+  directionalLight.shadow.camera.right = 50
+  directionalLight.shadow.camera.top = 50
+  directionalLight.shadow.camera.bottom = -50
+  directionalLight.shadow.bias = -0.0005
   scene.add(directionalLight)
 
   // 添加事件监听
