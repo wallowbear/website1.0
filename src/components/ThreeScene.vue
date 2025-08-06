@@ -37,51 +37,24 @@ const onWheel = (event: WheelEvent) => {
 }
 
 /**
- * 处理键盘输入以移动相机
+ * 跟踪按键状态
+ */
+const keyStates: { [key: string]: boolean } = {}
+
+/**
+ * 处理键盘按下事件
  * @param {KeyboardEvent} event - 键盘事件
  */
 const onKeyDown = (event: KeyboardEvent) => {
-  if (!controls || !camera) return
+  keyStates[event.code] = true
+}
 
-  const moveSpeed = 0.5
-  // 获取相机在XZ平面的前向向量
-  const forward = new THREE.Vector3()
-  camera.getWorldDirection(forward)
-  forward.y = 0
-  forward.normalize()
-
-  // 计算右向向量
-  const right = new THREE.Vector3().crossVectors(camera.up, forward).normalize()
-
-  const moveDirection = new THREE.Vector3()
-
-  switch (event.code) {
-    case 'KeyW':
-    case 'ArrowUp':
-      moveDirection.add(forward)
-      break
-    case 'KeyS':
-    case 'ArrowDown':
-      moveDirection.sub(forward)
-      break
-    case 'KeyA':
-    case 'ArrowLeft':
-      moveDirection.sub(right)
-      break
-    case 'KeyD':
-    case 'ArrowRight':
-      moveDirection.add(right)
-      break
-    default:
-      return // 如果不是控制键则不执行任何操作
-  }
-
-  // 应用移动
-  if (moveDirection.lengthSq() > 0) {
-    moveDirection.normalize().multiplyScalar(moveSpeed)
-    controls.target.add(moveDirection)
-    camera.position.add(moveDirection)
-  }
+/**
+ * 处理键盘抬起事件
+ * @param {KeyboardEvent} event - 键盘事件
+ */
+const onKeyUp = (event: KeyboardEvent) => {
+  keyStates[event.code] = false
 }
 
 /**
@@ -148,6 +121,7 @@ const initThreeScene = () => {
 
   // 添加事件监听
   document.addEventListener('keydown', onKeyDown)
+  document.addEventListener('keyup', onKeyUp)
   container.addEventListener('wheel', onWheel, { passive: false })
 
   // 开始动画循环
@@ -159,6 +133,36 @@ const initThreeScene = () => {
  */
 const animate = () => {
   animationId = requestAnimationFrame(animate)
+
+  if (!camera || !controls) return
+
+  // 处理相机移动
+  const moveSpeed = 0.1
+  const moveDirection = new THREE.Vector3()
+  const forward = new THREE.Vector3()
+  camera.getWorldDirection(forward)
+  forward.y = 0
+  forward.normalize()
+  const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize()
+
+  if (keyStates['KeyW'] || keyStates['ArrowUp']) {
+    moveDirection.add(forward)
+  }
+  if (keyStates['KeyS'] || keyStates['ArrowDown']) {
+    moveDirection.sub(forward)
+  }
+  if (keyStates['KeyA'] || keyStates['ArrowLeft']) {
+    moveDirection.sub(right)
+  }
+  if (keyStates['KeyD'] || keyStates['ArrowRight']) {
+    moveDirection.add(right)
+  }
+
+  if (moveDirection.lengthSq() > 0) {
+    moveDirection.normalize().multiplyScalar(moveSpeed)
+    controls.target.add(moveDirection)
+    camera.position.add(moveDirection)
+  }
 
   // 平滑更新相机距离
   const currentDistance = camera.position.distanceTo(controls.target)
@@ -219,6 +223,7 @@ onUnmounted(() => {
   }
   window.removeEventListener('resize', handleResize)
   document.removeEventListener('keydown', onKeyDown)
+  document.removeEventListener('keyup', onKeyUp)
   containerRef.value?.removeEventListener('wheel', onWheel)
 })
 </script>
