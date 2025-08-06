@@ -5,6 +5,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import * as THREE from 'three'
+import * as CANNON from 'cannon-es'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { createLowPolyScene } from '@/utils/threeUtils'
 
@@ -22,6 +23,9 @@ let renderer: THREE.WebGLRenderer
 let controls: OrbitControls
 let animationId: number
 let targetDistance: number
+let world: CANNON.World
+let sphereBody: CANNON.Body
+let sphereMesh: THREE.Mesh
 
 /**
  * 处理鼠标滚轮事件以平滑缩放
@@ -105,8 +109,40 @@ const initThreeScene = () => {
 
   controls.update()
 
+  // 初始化物理世界
+  world = new CANNON.World()
+  world.gravity.set(0, -9.82, 0) // 设置重力
+
+  // 创建物理材质
+  const groundMaterial = new CANNON.Material('ground')
+  const spherePhysicsMaterial = new CANNON.Material('sphere')
+
+  const contactMaterial = new CANNON.ContactMaterial(groundMaterial, spherePhysicsMaterial, {
+    friction: 0.3, // 摩擦力
+    restitution: 0.4, // 弹性
+  })
+  world.addContactMaterial(contactMaterial)
+
   // 创建lowpoly场景内容
-  createLowPolyScene(scene)
+  createLowPolyScene(scene, world, groundMaterial)
+
+  // 创建一个球体
+  const sphereGeometry = new THREE.SphereGeometry(1, 32, 32)
+  const sphereVisualMaterial = new THREE.MeshStandardMaterial({ color: 0xff0000 })
+  sphereMesh = new THREE.Mesh(sphereGeometry, sphereVisualMaterial)
+  sphereMesh.castShadow = true
+  sphereMesh.position.set(0, 10, 0)
+  scene.add(sphereMesh)
+
+  // 创建球体的物理实体
+  const sphereShape = new CANNON.Sphere(1)
+  sphereBody = new CANNON.Body({
+    mass: 1,
+    position: new CANNON.Vec3(0, 10, 0),
+    shape: sphereShape,
+    material: spherePhysicsMaterial, // 应用材质
+  })
+  world.addBody(sphereBody)
 
   // 添加光源
   const ambientLight = new THREE.AmbientLight(0x404040, 0.6)
@@ -135,6 +171,16 @@ const animate = () => {
   animationId = requestAnimationFrame(animate)
 
   if (!camera || !controls) return
+
+  // 处理相机移动
+  // 更新物理世界
+  world.step(1 / 60)
+
+  // 更新球体位置
+  if (sphereMesh && sphereBody) {
+    sphereMesh.position.copy(sphereBody.position as unknown as THREE.Vector3)
+    sphereMesh.quaternion.copy(sphereBody.quaternion as unknown as THREE.Quaternion)
+  }
 
   // 处理相机移动
   const moveSpeed = 0.1

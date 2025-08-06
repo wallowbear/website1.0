@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import * as CANNON from 'cannon-es'
 import { createNoise2D } from 'simplex-noise'
 
 /**
@@ -145,17 +146,27 @@ export const createLowPolyClouds = (): THREE.Group => {
 /**
  * 创建地面
  */
-export const createGround = (noise2D: (x: number, y: number) => number): THREE.Mesh => {
-  const geometry = new THREE.PlaneGeometry(100, 100, 100, 100)
+export const createGround = (noise2D: (x: number, y: number) => number, world: CANNON.World, groundMaterial?: CANNON.Material): THREE.Mesh => {
+  const width = 100
+  const height = 100
+  const segmentsX = 100
+  const segmentsY = 100
+
+  const geometry = new THREE.PlaneGeometry(width, height, segmentsX, segmentsY)
   const material = createLowPolyMaterial(0x90EE90)
 
   // 使用Simplex Noise生成平滑地形
   const positions = geometry.attributes.position.array as Float32Array
-  for (let i = 0; i < positions.length; i += 3) {
-    const x = positions[i]
-    const y = positions[i + 1]
-    // 通过调整频率和振幅来控制地形外观
-    positions[i + 2] = noise2D(x / 20, y / 20) * 3
+  const heightData: number[][] = []
+  for (let i = 0; i <= segmentsY; i++) {
+    heightData.push([])
+    for (let j = 0; j <= segmentsX; j++) {
+      const x = positions[(i * (segmentsX + 1) + j) * 3]
+      const y = positions[(i * (segmentsX + 1) + j) * 3 + 1]
+      const z = noise2D(x / 20, y / 20) * 3
+      positions[(i * (segmentsX + 1) + j) * 3 + 2] = z
+      heightData[i].push(z)
+    }
   }
   geometry.attributes.position.needsUpdate = true
   geometry.computeVertexNormals()
@@ -163,6 +174,16 @@ export const createGround = (noise2D: (x: number, y: number) => number): THREE.M
   const ground = new THREE.Mesh(geometry, material)
   ground.rotation.x = -Math.PI / 2
   ground.receiveShadow = true
+
+  // 创建地面的物理实体
+  const groundShape = new CANNON.Heightfield(heightData, {
+    elementSize: width / segmentsX,
+  })
+  const groundBody = new CANNON.Body({ mass: 0, material: groundMaterial })
+  groundBody.addShape(groundShape)
+  groundBody.position.set(-width / 2, 0, height / 2)
+  groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0)
+  world.addBody(groundBody)
 
   return ground
 }
@@ -224,12 +245,12 @@ const createSeededRandom = (seedStr: string) => {
 /**
  * 创建完整的lowpoly场景
  */
-export const createLowPolyScene = (scene: THREE.Scene): void => {
+export const createLowPolyScene = (scene: THREE.Scene, world: CANNON.World, groundMaterial?: CANNON.Material) => {
   const random = createSeededRandom('wallowbear')
   const noise2D = createNoise2D(random)
 
   // 添加地面
-  const ground = createGround(noise2D)
+  const ground = createGround(noise2D, world, groundMaterial)
   scene.add(ground)
 
   // 添加山脉
