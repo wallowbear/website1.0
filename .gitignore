@@ -138,3 +138,6 @@ components.d.ts
 
 # macOS
 .DS_Store
+
+# history
+*.history/

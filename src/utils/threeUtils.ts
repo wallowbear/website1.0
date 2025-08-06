@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { createNoise2D } from 'simplex-noise'
 
 /**
  * 创建lowpoly风格的几何体材质
@@ -15,45 +16,49 @@ export const createLowPolyMaterial = (color: number, opacity = 1): THREE.MeshLam
 /**
  * 创建lowpoly风格的山脉
  */
-export const createLowPolyMountains = (): THREE.Group => {
-  const group = new THREE.Group()
-  
-  // 创建多个山峰
-  for (let i = 0; i < 5; i++) {
-    const geometry = new THREE.ConeGeometry(
-      Math.random() * 3 + 2, // 底面半径
-      Math.random() * 8 + 5, // 高度
-      6 // 分段数，创建lowpoly效果
-    )
-    
-    const material = createLowPolyMaterial(
-      new THREE.Color().setHSL(0.6 + Math.random() * 0.1, 0.7, 0.3 + Math.random() * 0.2).getHex()
-    )
-    
-    const mountain = new THREE.Mesh(geometry, material)
-    mountain.position.set(
-      (Math.random() - 0.5) * 20,
-      0,
-      (Math.random() - 0.5) * 20
-    )
-    mountain.castShadow = true
-    mountain.receiveShadow = true
-    
-    group.add(mountain)
-  }
-  
-  return group
-}
+// export const createLowPolyMountains = (noise2D: (x: number, y: number) => number): THREE.Group => {
+//   const group = new THREE.Group()
+//
+//   // 创建多个山峰
+//   for (let i = 0; i < 5; i++) {
+//     const geometry = new THREE.ConeGeometry(
+//       Math.random() * 3 + 2, // 底面半径
+//       Math.random() * 8 + 5, // 高度
+//       6, // 分段数，创建lowpoly效果
+//     )
+//
+//     const material = createLowPolyMaterial(
+//       new THREE.Color().setHSL(0.6 + Math.random() * 0.1, 0.7, 0.3 + Math.random() * 0.2).getHex(),
+//     )
+//
+//     const mountain = new THREE.Mesh(geometry, material)
+//     const posX = (Math.random() - 0.5) * 40
+//     const posZ = (Math.random() - 0.5) * 40
+//     const posY = noise2D(posX / 20, posZ / 20) * 3
+//
+//     mountain.position.set(
+//       posX,
+//       posY,
+//       posZ,
+//     )
+//     mountain.castShadow = true
+//     mountain.receiveShadow = true
+//
+//     group.add(mountain)
+//   }
+//
+//   return group
+// }
 
 /**
  * 创建lowpoly风格的树木
  */
-export const createLowPolyTrees = (): THREE.Group => {
+export const createLowPolyTrees = (noise2D: (x: number, y: number) => number): THREE.Group => {
   const group = new THREE.Group()
-  
+
   for (let i = 0; i < 15; i++) {
     const treeGroup = new THREE.Group()
-    
+
     // 树干
     const trunkGeometry = new THREE.CylinderGeometry(0.2, 0.3, 2, 6)
     const trunkMaterial = createLowPolyMaterial(0x8B4513)
@@ -61,7 +66,7 @@ export const createLowPolyTrees = (): THREE.Group => {
     trunk.position.y = 1
     trunk.castShadow = true
     treeGroup.add(trunk)
-    
+
     // 树冠
     const crownGeometry = new THREE.ConeGeometry(1.5, 3, 6)
     const crownMaterial = createLowPolyMaterial(0x228B22)
@@ -69,23 +74,27 @@ export const createLowPolyTrees = (): THREE.Group => {
     crown.position.y = 3.5
     crown.castShadow = true
     treeGroup.add(crown)
-    
+
     // 随机位置
+    const posX = (Math.random() - 0.5) * 80
+    const posZ = (Math.random() - 0.5) * 80
+    const groundY = noise2D(posX / 20, -posZ / 20) * 3 // 修正Y轴计算以匹配地面
     treeGroup.position.set(
-      (Math.random() - 0.5) * 30,
-      0,
-      (Math.random() - 0.5) * 30
+      posX,
+      groundY,
+      posZ,
     )
-    
-    // 随机旋转
+
+    // 随机Y轴旋转
     treeGroup.rotation.y = Math.random() * Math.PI * 2
-    
-    // 添加旋转动画标记
-    treeGroup.userData.rotate = Math.random() > 0.7
-    
+
+    // 添加随机缩放
+    const scale = Math.random() * 0.4 + 0.8 // 缩放范围 0.8 到 1.2
+    treeGroup.scale.set(scale, scale, scale)
+
     group.add(treeGroup)
   }
-  
+
   return group
 }
 
@@ -136,41 +145,105 @@ export const createLowPolyClouds = (): THREE.Group => {
 /**
  * 创建地面
  */
-export const createGround = (): THREE.Mesh => {
-  const geometry = new THREE.PlaneGeometry(100, 100, 20, 20)
+export const createGround = (noise2D: (x: number, y: number) => number): THREE.Mesh => {
+  const geometry = new THREE.PlaneGeometry(100, 100, 100, 100)
   const material = createLowPolyMaterial(0x90EE90)
-  
-  // 添加随机高度变化
+
+  // 使用Simplex Noise生成平滑地形
   const positions = geometry.attributes.position.array as Float32Array
   for (let i = 0; i < positions.length; i += 3) {
-    positions[i + 2] = Math.random() * 0.5 // z坐标添加随机高度
+    const x = positions[i]
+    const y = positions[i + 1]
+    // 通过调整频率和振幅来控制地形外观
+    positions[i + 2] = noise2D(x / 20, y / 20) * 3
   }
   geometry.attributes.position.needsUpdate = true
   geometry.computeVertexNormals()
-  
+
   const ground = new THREE.Mesh(geometry, material)
   ground.rotation.x = -Math.PI / 2
   ground.receiveShadow = true
-  
+
   return ground
+}
+
+/**
+ * 创建lowpoly风格的石头
+ */
+export const createLowPolyStones = (noise2D: (x: number, y: number) => number): THREE.Group => {
+  const group = new THREE.Group()
+
+  for (let i = 0; i < 20; i++) {
+    const geometry = new THREE.IcosahedronGeometry(Math.random() * 0.5 + 0.2, 0) // 使用0级细分来创建low-poly效果
+    const material = createLowPolyMaterial(
+      new THREE.Color().setHSL(0, 0, 0.5 + Math.random() * 0.2).getHex(),
+    )
+    const stone = new THREE.Mesh(geometry, material)
+
+    const posX = (Math.random() - 0.5) * 90
+    const posZ = (Math.random() - 0.5) * 90
+    const groundY = noise2D(posX / 20, -posZ / 20) * 3 // 修正Y轴计算以匹配地面
+    const stoneRadius = stone.geometry.parameters.radius || 0.5 // 获取石头半径，提供默认值
+    stone.position.set(
+      posX,
+      groundY + stoneRadius * 0.5, // 将石头抬高一半的半径，使其看起来像是放在地面上
+      posZ,
+    )
+
+    stone.rotation.set(
+      Math.random() * Math.PI * 2,
+      Math.random() * Math.PI * 2,
+      Math.random() * Math.PI * 2,
+    )
+
+    stone.castShadow = true
+    group.add(stone)
+  }
+
+  return group
+}
+
+/**
+ * Creates a seeded random number generator (sfc32).
+ * @param seedStr The seed string.
+ */
+const createSeededRandom = (seedStr: string) => {
+  let h = 1779033703, i = 0;
+  for (i = 0; i < seedStr.length; i++) {
+    h = Math.imul(h ^ seedStr.charCodeAt(i), 3432918353);
+    h = h << 13 | h >>> 19;
+  }
+
+  return function() {
+    h = Math.imul(h ^ h >>> 16, 2246822507);
+    h = Math.imul(h ^ h >>> 13, 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967295;
+  }
 }
 
 /**
  * 创建完整的lowpoly场景
  */
 export const createLowPolyScene = (scene: THREE.Scene): void => {
+  const random = createSeededRandom('wallowbear')
+  const noise2D = createNoise2D(random)
+
   // 添加地面
-  const ground = createGround()
+  const ground = createGround(noise2D)
   scene.add(ground)
-  
+
   // 添加山脉
-  const mountains = createLowPolyMountains()
-  scene.add(mountains)
-  
+  // const mountains = createLowPolyMountains(noise2D)
+  // scene.add(mountains)
+
   // 添加树木
-  const trees = createLowPolyTrees()
+  const trees = createLowPolyTrees(noise2D)
   scene.add(trees)
-  
+
+  // 添加石头
+  const stones = createLowPolyStones(noise2D)
+  scene.add(stones)
+
   // 添加云朵
   const clouds = createLowPolyClouds()
   scene.add(clouds)
