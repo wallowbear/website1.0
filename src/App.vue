@@ -1,10 +1,10 @@
 <template>
   <div id="app" class="relative">
     <!-- 导航栏 -->
-    <Navigation />
+    <Navigation v-if="showNavAndFooter" />
     
     <!-- 主要内容区域 -->
-    <main class="relative z-10">
+    <main class="relative">
       <router-view v-slot="{ Component }">
         <transition name="fade" mode="out-in">
           <component :is="Component" />
@@ -13,13 +13,18 @@
     </main>
     
     <!-- 页脚 -->
-    <Footer />
+    <Footer v-if="showNavAndFooter" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import Navigation from '@/components/Navigation.vue'
 import Footer from '@/components/Footer.vue'
+
+const route = useRoute()
+const showNavAndFooter = computed(() => route.path !== '/')
 </script>
 
 <style scoped>

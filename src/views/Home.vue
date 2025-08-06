@@ -4,7 +4,7 @@
     <ThreeScene class="absolute inset-0" />
     
     <!-- 主要内容 -->
-    <div class="relative z-10 flex items-center justify-center min-h-screen">
+    <div class="relative flex items-center justify-center min-h-screen">
       <div class="text-center px-6 max-w-4xl mx-auto">
         <!-- 主标题 -->
         <h1 class="text-6xl md:text-8xl font-bold text-white mb-6 animate-fade-in">

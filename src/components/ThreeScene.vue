@@ -5,6 +5,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { createLowPolyScene } from '@/utils/threeUtils'
 
 /**
@@ -18,7 +19,56 @@ const containerRef = ref<HTMLElement>()
 let scene: THREE.Scene
 let camera: THREE.PerspectiveCamera
 let renderer: THREE.WebGLRenderer
+let controls: OrbitControls
 let animationId: number
+
+/**
+ * 处理键盘输入以移动相机
+ * @param {KeyboardEvent} event - 键盘事件
+ */
+const onKeyDown = (event: KeyboardEvent) => {
+  if (!controls || !camera) return
+
+  const moveSpeed = 0.5
+  // 获取相机在XZ平面的前向向量
+  const forward = new THREE.Vector3()
+  camera.getWorldDirection(forward)
+  forward.y = 0
+  forward.normalize()
+
+  // 计算右向向量
+  const right = new THREE.Vector3().crossVectors(camera.up, forward).normalize()
+
+  const moveDirection = new THREE.Vector3()
+
+  switch (event.code) {
+    case 'KeyW':
+    case 'ArrowUp':
+      moveDirection.add(forward)
+      break
+    case 'KeyS':
+    case 'ArrowDown':
+      moveDirection.sub(forward)
+      break
+    case 'KeyA':
+    case 'ArrowLeft':
+      moveDirection.sub(right)
+      break
+    case 'KeyD':
+    case 'ArrowRight':
+      moveDirection.add(right)
+      break
+    default:
+      return // 如果不是控制键则不执行任何操作
+  }
+
+  // 应用移动
+  if (moveDirection.lengthSq() > 0) {
+    moveDirection.normalize().multiplyScalar(moveSpeed)
+    controls.target.add(moveDirection)
+    camera.position.add(moveDirection)
+  }
+}
 
 /**
  * 初始化Three.js场景
@@ -36,7 +86,7 @@ const initThreeScene = () => {
 
   // 创建相机
   camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000)
-  camera.position.set(0, 5, 10)
+  camera.position.set(0, 5, 15)
 
   // 创建渲染器
   renderer = new THREE.WebGLRenderer({ 
@@ -52,6 +102,17 @@ const initThreeScene = () => {
 
   container.appendChild(renderer.domElement)
 
+  // 创建相机控制器
+  controls = new OrbitControls(camera, renderer.domElement)
+  controls.enableDamping = true
+  controls.dampingFactor = 0.05
+  controls.screenSpacePanning = false // true会使用屏幕空间平移，WASD移动最好设为false
+  controls.minDistance = 3
+  controls.maxDistance = 40
+  controls.maxPolarAngle = Math.PI / 2 - 0.05 // 防止相机低于地面
+  controls.target.set(0, 2, 0)
+  controls.update()
+
   // 创建lowpoly场景内容
   createLowPolyScene(scene)
 
@@ -66,6 +127,9 @@ const initThreeScene = () => {
   directionalLight.shadow.mapSize.height = 2048
   scene.add(directionalLight)
 
+  // 添加键盘事件监听
+  document.addEventListener('keydown', onKeyDown)
+
   // 开始动画循环
   animate()
 }
@@ -75,17 +139,16 @@ const initThreeScene = () => {
  */
 const animate = () => {
   animationId = requestAnimationFrame(animate)
+
+  // 更新控制器
+  controls.update()
   
   // 旋转场景中的对象
   scene.traverse((child) => {
     if (child.userData.rotate) {
-      child.rotation.y += 0.01
+      child.rotation.y += 0.005 // 减慢旋转速度
     }
   })
-
-  // 相机轻微摆动
-  camera.position.x = Math.sin(Date.now() * 0.0005) * 2
-  camera.lookAt(0, 0, 0)
 
   renderer.render(scene, camera)
 }
@@ -122,7 +185,11 @@ onUnmounted(() => {
   if (renderer) {
     renderer.dispose()
   }
+  if (controls) {
+    controls.dispose()
+  }
   window.removeEventListener('resize', handleResize)
+  document.removeEventListener('keydown', onKeyDown)
 })
 </script>
 
